@@ -23,8 +23,8 @@ def deduplicate(products):
     seen = set()
     unique = []
     for p in products:
-        key = (p.get('title', ''), p.get('price', 0))
-        if key not in seen:
+        key = p.get('product_url', '')
+        if key and key not in seen:
             seen.add(key)
             unique.append(p)
     return unique
