@@ -3,7 +3,7 @@ from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 
 class Crawler:
-    base_url = "https://webscraper.io/test-sites/e-commerce/static"
+    base_url = "https://webscraper.io/test-sites/e-commerce/static/"
 
     def __init__(self):
         self.session = requests.Session()
