@@ -1,29 +1,35 @@
 import csv
-from collections import defaultdict
+import os
 
-def export_products(products):
-    with open('data/products.csv', 'w', newline='', encoding='utf-8') as f:
-        fieldnames = ['category', 'subcategory', 'title', 'price', 'product_url', 'image_url', 'description', 'reviews', 'specs', 'source_page']
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        for p in products:
-            writer.writerow({k: p.get(k, '') for k in fieldnames})
+def export_to_csv(data, filename):
+    os.makedirs(os.path.dirname(filename), exist_ok=True)
+    if not data:
+        return
+    keys = data[0].keys()
+    with open(filename, 'w', newline='', encoding='utf-8') as f:
+        dict_writer = csv.DictWriter(f, fieldnames=keys)
+        dict_writer.writeheader()
+        dict_writer.writerows(data)
 
-def export_summary(products, duplicates_removed):
-    summary = defaultdict(lambda: {'count': 0, 'prices': [], 'missing_desc': 0})
-    for p in products:
-        sub = p.get('subcategory', '')
-        summary[sub]['count'] += 1
-        summary[sub]['prices'].append(p.get('price', 0))
-        if not p.get('description', ''):
-            summary[sub]['missing_desc'] += 1
-
-    with open('data/category_summary.csv', 'w', newline='', encoding='utf-8') as f:
-        writer = csv.writer(f)
-        writer.writerow(['subcategory', 'total_products', 'avg_price', 'min_price', 'max_price', 'missing_descriptions', 'duplicates_removed'])
-        for sub, data in summary.items():
-            prices = [p for p in data['prices'] if p > 0]
-            avg = sum(prices)/len(prices) if prices else 0
-            min_p = min(prices) if prices else 0
-            max_p = max(prices) if prices else 0
-            writer.writerow([sub, data['count'], f"{avg:.2f}", f"{min_p:.2f}", f"{max_p:.2f}", data['missing_desc'], duplicates_removed])
+def generate_summary(products, original_count, filename):
+    summary = []
+    # Get unique subcategories present in the data
+    subcats = sorted(list(set(p['subcategory'] for p in products)))
+    
+    total_removed = original_count - len(products)
+    
+    for sub in subcats:
+        sub_items = [p for p in products if p['subcategory'] == sub]
+        # Ensure we only calculate with numeric prices
+        prices = [p['price'] for p in sub_items if isinstance(p['price'], (int, float))]
+        
+        summary.append({
+            'subcategory': sub,
+            'total_products': len(sub_items),
+            'avg_price': round(sum(prices) / len(prices), 2) if prices else 0.0,
+            'min_price': min(prices) if prices else 0.0,
+            'max_price': max(prices) if prices else 0.0,
+            'missing_descriptions': sum(1 for p in sub_items if p.get('description') == "No description available"),
+            'duplicates_removed': total_removed if sub == subcats[0] else 0 # Attribute total to first row
+        })
+    export_to_csv(summary, filename)
