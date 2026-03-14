@@ -1,30 +1,38 @@
 import re
-import requests
-from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 
-def get_soup(url):
-    try:
-        resp = requests.get(url, timeout=10)
-        resp.raise_for_status()
-        return BeautifulSoup(resp.text, 'html.parser')
-    except Exception as e:
-        print(f"Error fetching {url}: {e}")
-        return None
-
 def clean_text(text):
-    return ' '.join(text.split()) if text else ''
+    """Fixes whitespace and handles empty text."""
+    if not text:
+        return ""
+    return " ".join(text.split()).strip()
 
 def normalize_price(price_str):
-    match = re.search(r'[\d,]+\.?\d*', price_str)
-    return float(match.group().replace(',', '')) if match else 0.0
+    """Extracts numeric price from strings like '$1,234.56'."""
+    if not price_str:
+        return 0.0
+    # Search for digits, commas, and decimals
+    match = re.search(r'[\d,]+\.?\d*', str(price_str))
+    if match:
+        try:
+            return float(match.group().replace(',', ''))
+        except ValueError:
+            return 0.0
+    return 0.0
+
+def resolve_url(base, path):
+    """Correctly joins relative links to the base URL."""
+    if not path:
+        return ""
+    return urljoin(base, path)
 
 def deduplicate(products):
+    """Removes duplicate products based on their unique URL."""
     seen = set()
     unique = []
     for p in products:
-        key = p.get('product_url', '')
-        if key and key not in seen:
-            seen.add(key)
+        url = p.get('product_url')
+        if url and url not in seen:
+            seen.add(url)
             unique.append(p)
     return unique
