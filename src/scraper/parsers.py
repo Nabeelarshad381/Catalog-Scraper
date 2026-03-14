@@ -1,24 +1,39 @@
-from scraper.utils import get_soup, clean_text, normalize_price
+from bs4 import BeautifulSoup
+# FIXED: resolve_url and normalize_price are in .utils, but we don't need get_soup here
+from .utils import clean_text, normalize_price, resolve_url
 
-def parse_detail_page(url):
-    soup = get_soup(url)
-    if not soup:
-        return {}
+def parse_listing_page(html, base_url, category, subcategory):
+    soup = BeautifulSoup(html, 'html.parser')
+    products = []
+    cards = soup.select('.thumbnail')
     
-    title = clean_text(soup.find('a', class_='title').text if soup.find('a', class_='title') else '')
-    price_str = clean_text(soup.find('h4', class_='pull-right price').text if soup.find('h4', class_='pull-right price') else '')
-    price = normalize_price(price_str)
-    description = clean_text(soup.find('p', class_='description').text if soup.find('p', class_='description') else '')
-    reviews = clean_text(soup.find('p', class_='pull-right').text if soup.find('p', class_='pull-right') else '0')
-    specs = clean_text(' '.join([li.text for li in soup.find_all('li')]) if soup.find_all('li') else '')
-    image_url = urljoin(url, soup.find('img')['src']) if soup.find('img') and soup.find('img').get('src') else ''
+    for card in cards:
+        title_tag = card.select_one('a.title')
+        price_tag = card.select_one('.price')
+        review_tag = card.select_one('.review-count')
+        
+        if title_tag:
+            products.append({
+                'category': category,
+                'subcategory': subcategory,
+                'title': clean_text(title_tag.text),
+                'price': normalize_price(price_tag.text if price_tag else "0"),
+                'product_url': resolve_url(base_url, title_tag['href']),
+                'review_count': clean_text(review_tag.text if review_tag else "0"),
+                'page_ref': base_url 
+            })
+    return products
+
+def parse_detail_page(html, product_data):
+    soup = BeautifulSoup(html, 'html.parser')
     
-    return {
-        'title': title,
-        'price': price,
-        'description': description,
-        'reviews': reviews,
-        'specs': specs,
-        'image_url': image_url,
-        'product_url': url
-    }
+    desc_tag = soup.select_one('.description')
+    product_data['description'] = clean_text(desc_tag.text) if desc_tag else "No description available"
+    
+    spec_tag = soup.select_one('.caption h4 + p')
+    product_data['spec'] = clean_text(spec_tag.text) if spec_tag else "N/A"
+    
+    img_tag = soup.select_one('.thumbnail img')
+    product_data['image_url'] = resolve_url("https://webscraper.io", img_tag['src']) if img_tag else ""
+    
+    return product_data
